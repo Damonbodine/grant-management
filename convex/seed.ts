@@ -1,34 +1,5 @@
-import { internalMutation, mutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { v } from "convex/values";
-
-// Temporary: promote any authenticated user to Admin so the test user can access all features
-export const promoteToAdmin = mutation({
-  args: {},
-  handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("UNAUTHORIZED");
-    const existing = await ctx.db
-      .query("users")
-      .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
-      .first();
-    if (existing) {
-      await ctx.db.patch(existing._id, { role: "Admin" });
-      return { message: `Promoted ${existing.name} to Admin`, userId: existing._id };
-    }
-    // Create as Admin if doesn't exist
-    const now = Date.now();
-    const id = await ctx.db.insert("users", {
-      clerkId: identity.subject,
-      name: identity.name ?? "Test Admin",
-      email: identity.email ?? "test@example.com",
-      role: "Admin",
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
-    });
-    return { message: `Created Admin user`, userId: id };
-  },
-});
 
 async function clearTable(ctx: any, tableName: string) {
   const rows = await ctx.db.query(tableName).collect();

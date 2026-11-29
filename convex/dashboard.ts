@@ -1,11 +1,13 @@
 import { query } from "./_generated/server";
 import { v } from "convex/values";
+import { getActiveUser } from "./helpers";
 
 export const getDashboardStats = query({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
+    if (!(await getActiveUser(ctx))) return null;
 
     const [applications, awards, grants, funders] = await Promise.all([
       ctx.db.query("applications").collect(),
@@ -68,6 +70,7 @@ export const getUpcomingDeadlines = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getActiveUser(ctx))) return [];
 
     const days = args.daysAhead ?? 30;
     const now = Date.now();

@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { getCurrentUser, requireRole } from "./helpers";
+import { getActiveUser, getCurrentUser, requireRole } from "./helpers";
 
 
 export const listNotifications = query({
@@ -9,8 +9,9 @@ export const listNotifications = query({
     isRead: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) return [];
+    const me = await getActiveUser(ctx);
+    // Notifications are private to their recipient.
+    if (!me || me._id !== args.userId) return [];
     if (args.isRead !== undefined) {
       return await ctx.db
         .query("notifications")
@@ -31,9 +32,11 @@ export const listNotifications = query({
 export const getNotification = query({
   args: { id: v.id("notifications") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("UNAUTHORIZED");
-    return await ctx.db.get(args.id);
+    const me = await getActiveUser(ctx);
+    if (!me) throw new Error("UNAUTHORIZED");
+    const notification = await ctx.db.get(args.id);
+    if (!notification || notification.userId !== me._id) return null;
+    return notification;
   },
 });
 
@@ -85,8 +88,9 @@ export const deleteNotification = mutation({
 export const getNotificationsByUser = query({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("UNAUTHORIZED");
+    const me = await getActiveUser(ctx);
+    if (!me) throw new Error("UNAUTHORIZED");
+    if (me._id !== args.userId) return [];
     return await ctx.db
       .query("notifications")
       .withIndex("by_userId", (q) => q.eq("userId", args.userId))
@@ -124,8 +128,8 @@ export const markAllNotificationsRead = mutation({
 export const getUnreadNotificationCount = query({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) return 0;
+    const me = await getActiveUser(ctx);
+    if (!me || me._id !== args.userId) return 0;
     const unread = await ctx.db
       .query("notifications")
       .withIndex("by_userId_isRead", (q) => q.eq("userId", args.userId).eq("isRead", false))

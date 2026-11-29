@@ -6,7 +6,7 @@ import { api } from "@convex/_generated/api";
 import { useUser } from "@clerk/nextjs";
 import {
   LayoutDashboard, FileText, Building2, ClipboardList,
-  Trophy, Calendar, Bell, DollarSign
+  Trophy, Calendar, Bell, DollarSign, Users
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ export function AppSidebar() {
         <span className="text-sidebar-primary font-bold text-lg tracking-tight">GrantFlow</span>
       </div>
       <nav className="flex-1 px-2 py-4 space-y-1">
-        {navItems.map(({ href, label, icon: Icon }) => {
+        {[...navItems, ...(currentUser?.role === "Admin" ? [{ href: "/users", label: "Users", icon: Users }] : [])].map(({ href, label, icon: Icon }) => {
           const isActive = pathname === href || pathname.startsWith(href + "/");
           return (
             <Link

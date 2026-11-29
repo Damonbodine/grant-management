@@ -1,8 +1,28 @@
 import { action } from "./_generated/server";
+import type { ActionCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const MODEL = "nvidia/nemotron-3-super-120b-a12b:free";
+const MODEL = process.env.OPENROUTER_MODEL ?? "nvidia/nemotron-3-super-120b-a12b:free";
+
+type Role = "Admin" | "GrantManager" | "GrantWriter" | "FinanceUser";
+
+// Every AI action runs only for an active GrantFlow user with one of the given
+// roles, checked before any prompt is sent. The actions read no records; they
+// only rewrite text the signed-in user already has on screen.
+async function requireActiveCaller(
+  ctx: ActionCtx,
+  roles: Role[]
+): Promise<{ _id: Id<"users">; role: Role }> {
+  const caller: { _id: Id<"users">; role: Role } | null = await ctx.runQuery(internal.users.getActiveCaller, {});
+  if (!caller) throw new Error("UNAUTHORIZED");
+  if (!roles.includes(caller.role)) throw new Error("FORBIDDEN");
+  return caller;
+}
+
+const ALL_ROLES: Role[] = ["Admin", "GrantManager", "GrantWriter", "FinanceUser"];
 
 const PROMPTS: Record<string, string> = {
   projectSummary:
@@ -29,14 +49,10 @@ export const generate = action({
     context: v.any(),
   },
   handler: async (ctx, args) => {
+    await requireActiveCaller(ctx, ALL_ROLES);
     const systemPrompt = PROMPTS[args.fieldName];
     if (!systemPrompt) {
       throw new Error(`Unknown field name: ${args.fieldName}`);
-    }
-
-    const apiKey = process.env.OPENROUTER_API_KEY;
-    if (!apiKey) {
-      throw new Error("OPENROUTER_API_KEY environment variable is not set");
     }
 
     const userMessage =
@@ -44,36 +60,7 @@ export const generate = action({
         ? args.context
         : JSON.stringify(args.context, null, 2);
 
-    const response = await fetch(
-      "https://openrouter.ai/api/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "nvidia/nemotron-3-super-120b-a12b:free",
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userMessage },
-          ],
-        }),
-      }
-    );
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`OpenRouter API error (${response.status}): ${errorText}`);
-    }
-
-    const data = await response.json();
-    const text = data.choices?.[0]?.message?.content;
-    if (!text) {
-      throw new Error("No content returned from OpenRouter API");
-    }
-
-    return text as string;
+    return await callOpenRouter(systemPrompt, userMessage);
   },
 });
 
@@ -118,7 +105,8 @@ export const analyzeGrantFit = action({
     organizationProfile: v.string(),
     currentPrograms: v.string(),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    await requireActiveCaller(ctx, ALL_ROLES);
     const userMessage = JSON.stringify({
       rfpText: args.rfpText,
       organizationProfile: args.organizationProfile,
@@ -150,7 +138,8 @@ export const generateProposalNarrative = action({
     requestedAmount: v.float64(),
     projectSummary: v.optional(v.string()),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    await requireActiveCaller(ctx, ALL_ROLES);
     const userMessage = JSON.stringify(args, null, 2);
     const result = await callOpenRouter(PROMPTS.proposalNarrative, userMessage);
 
@@ -185,7 +174,8 @@ export const generateBudgetJustification = action({
     grantName: v.string(),
     awardedAmount: v.float64(),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    await requireActiveCaller(ctx, ALL_ROLES);
     const userMessage = JSON.stringify(args, null, 2);
     const result = await callOpenRouter(PROMPTS.budgetJustification, userMessage);
 
@@ -206,7 +196,8 @@ export const generateReportDraft = action({
     periodStart: v.float64(),
     periodEnd: v.float64(),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    await requireActiveCaller(ctx, ALL_ROLES);
     const userMessage = JSON.stringify(args, null, 2);
     const result = await callOpenRouter(PROMPTS.grantReportDraft, userMessage);
 
