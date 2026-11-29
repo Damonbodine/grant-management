@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { requireRole, writeAuditLog } from "./helpers";
+import { requireRole, writeAuditLog, getActiveUser } from "./helpers";
 
 export const listAwards = query({
   args: {
@@ -9,6 +9,7 @@ export const listAwards = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getActiveUser(ctx))) return [];
     let awards;
     if (args.status !== undefined) {
       awards = await ctx.db
@@ -39,6 +40,7 @@ export const getAward = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("UNAUTHORIZED");
+    if (!(await getActiveUser(ctx))) throw new Error("UNAUTHORIZED");
     return await ctx.db.get(args.id);
   },
 });
@@ -133,6 +135,7 @@ export const getAwardsByStatus = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("UNAUTHORIZED");
+    if (!(await getActiveUser(ctx))) throw new Error("UNAUTHORIZED");
     return await ctx.db
       .query("awards")
       .withIndex("by_status", (q) => q.eq("status", args.status))

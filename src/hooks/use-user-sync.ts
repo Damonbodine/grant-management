@@ -1,28 +1,25 @@
 "use client";
 
 import { useEffect } from "react";
-import { useUser } from "@clerk/nextjs";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 
+// Returns the signed-in user's record (undefined while loading, null while it is
+// being created). Creates the record on first sign-in from the verified Clerk
+// session; the server ignores anything the browser would send.
 export function useUserSync() {
-  const { user, isLoaded } = useUser();
+  const { isAuthenticated } = useConvexAuth();
   const getOrCreateUser = useMutation(api.users.getOrCreateUser);
   const currentUser = useQuery(
     api.users.getCurrentUser,
-    isLoaded && user ? undefined : "skip"
+    isAuthenticated ? {} : "skip"
   );
 
   useEffect(() => {
-    if (!isLoaded || !user) return;
-
-    getOrCreateUser({
-      clerkId: user.id,
-      email: user.primaryEmailAddress?.emailAddress ?? "",
-      name: user.fullName ?? user.username ?? "Unknown",
-      avatarUrl: user.imageUrl ?? undefined,
-    }).catch(console.error);
-  }, [isLoaded, user, getOrCreateUser]);
+    if (isAuthenticated && currentUser === null) {
+      getOrCreateUser({}).catch(console.error);
+    }
+  }, [isAuthenticated, currentUser, getOrCreateUser]);
 
   return currentUser;
 }

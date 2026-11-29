@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { requireRole, writeAuditLog } from "./helpers";
+import { requireRole, writeAuditLog, getActiveUser } from "./helpers";
 
 export const listExpenditures = query({
   args: {
@@ -11,6 +11,7 @@ export const listExpenditures = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("UNAUTHORIZED");
+    if (!(await getActiveUser(ctx))) throw new Error("UNAUTHORIZED");
     if (args.isApproved !== undefined) {
       const byApproved = await ctx.db
         .query("expenditures")
@@ -44,6 +45,7 @@ export const getExpenditure = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("UNAUTHORIZED");
+    if (!(await getActiveUser(ctx))) throw new Error("UNAUTHORIZED");
     return await ctx.db.get(args.id);
   },
 });
@@ -145,6 +147,7 @@ export const getExpendituresByAward = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("UNAUTHORIZED");
+    if (!(await getActiveUser(ctx))) throw new Error("UNAUTHORIZED");
     if (args.isApproved !== undefined) {
       return await ctx.db
         .query("expenditures")
@@ -165,6 +168,7 @@ export const getExpenditureSummaryByCategory = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("UNAUTHORIZED");
+    if (!(await getActiveUser(ctx))) throw new Error("UNAUTHORIZED");
     const all = await ctx.db
       .query("expenditures")
       .withIndex("by_awardId", (q) => q.eq("awardId", args.awardId))

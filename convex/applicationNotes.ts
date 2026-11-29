@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { getCurrentUser, requireRole, writeAuditLog } from "./helpers";
+import { getCurrentUser, requireRole, writeAuditLog, getActiveUser } from "./helpers";
 
 export const listApplicationNotes = query({
   args: {
@@ -10,6 +10,7 @@ export const listApplicationNotes = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("UNAUTHORIZED");
+    if (!(await getActiveUser(ctx))) throw new Error("UNAUTHORIZED");
     if (args.isPinned !== undefined) {
       return await ctx.db
         .query("applicationNotes")
@@ -31,6 +32,7 @@ export const getApplicationNote = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("UNAUTHORIZED");
+    if (!(await getActiveUser(ctx))) throw new Error("UNAUTHORIZED");
     return await ctx.db.get(args.id);
   },
 });
@@ -104,6 +106,7 @@ export const getNotesByApplication = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("UNAUTHORIZED");
+    if (!(await getActiveUser(ctx))) throw new Error("UNAUTHORIZED");
     return await ctx.db
       .query("applicationNotes")
       .withIndex("by_applicationId", (q) => q.eq("applicationId", args.applicationId))

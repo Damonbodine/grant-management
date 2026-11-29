@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { getCurrentUser, requireRole, writeAuditLog } from "./helpers";
+import { getCurrentUser, requireRole, writeAuditLog, getActiveUser } from "./helpers";
 
 export const listFunders = query({
   args: {
@@ -10,6 +10,7 @@ export const listFunders = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
+    if (!(await getActiveUser(ctx))) return [];
     if (args.type !== undefined) {
       const byType = await ctx.db
         .query("funders")
@@ -35,6 +36,7 @@ export const getFunder = query({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("UNAUTHORIZED");
+    if (!(await getActiveUser(ctx))) throw new Error("UNAUTHORIZED");
     return await ctx.db.get(args.id);
   },
 });

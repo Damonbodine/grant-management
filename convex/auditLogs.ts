@@ -1,6 +1,5 @@
-import { query, mutation } from "./_generated/server";
+import { query } from "./_generated/server";
 import { v } from "convex/values";
-import { requireRole } from "./helpers";
 
 export const listAuditLogs = query({
   args: {
@@ -16,7 +15,7 @@ export const listAuditLogs = query({
       .query("users")
       .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
       .first();
-    if (!user || (user.role !== "Admin" && user.role !== "GrantManager")) {
+    if (!user || !user.isActive || (user.role !== "Admin" && user.role !== "GrantManager")) {
       throw new Error("FORBIDDEN");
     }
     const limit = args.limit ? Math.min(Math.floor(args.limit), 500) : 100;
@@ -49,29 +48,10 @@ export const getAuditLog = query({
       .query("users")
       .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
       .first();
-    if (!user || (user.role !== "Admin" && user.role !== "GrantManager")) {
+    if (!user || !user.isActive || (user.role !== "Admin" && user.role !== "GrantManager")) {
       throw new Error("FORBIDDEN");
     }
     return await ctx.db.get(args.id);
-  },
-});
-
-export const createAuditLog = mutation({
-  args: {
-    userId: v.id("users"),
-    action: v.union(v.literal("Create"), v.literal("Update"), v.literal("Delete"), v.literal("StageChange"), v.literal("Approval"), v.literal("Submission")),
-    entityType: v.string(),
-    entityId: v.string(),
-    details: v.optional(v.string()),
-    ipAddress: v.optional(v.string()),
-  },
-  handler: async (ctx, args) => {
-    // Only Admin or GrantManager can create audit logs directly
-    await requireRole(ctx, ["Admin", "GrantManager"]);
-    return await ctx.db.insert("auditLogs", {
-      ...args,
-      createdAt: Date.now(),
-    });
   },
 });
 
@@ -84,7 +64,7 @@ export const getRecentActivity = query({
       .query("users")
       .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
       .first();
-    if (!user || (user.role !== "Admin" && user.role !== "GrantManager")) {
+    if (!user || !user.isActive || (user.role !== "Admin" && user.role !== "GrantManager")) {
       return [];
     }
     const limit = args.limit ? Math.min(Math.floor(args.limit), 100) : 20;

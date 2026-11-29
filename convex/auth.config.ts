@@ -1,7 +1,9 @@
+// Set CLERK_JWT_ISSUER_DOMAIN on each Convex deployment:
+//   npx convex env set CLERK_JWT_ISSUER_DOMAIN https://clerk.<your-domain> --prod
 export default {
   providers: [
     {
-      domain: "https://working-cat-27.clerk.accounts.dev",
+      domain: process.env.CLERK_JWT_ISSUER_DOMAIN!,
       applicationID: "convex",
     },
   ],
